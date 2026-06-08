@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>stellr</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#04060f;
+  --accent:#a08cff;
+  --accent2:#7ec8e3;
+  --text:#ddd6f0;
+  --muted:rgba(221,214,240,0.38);
+  --border:rgba(255,255,255,0.08);
+}
+html,body{
+  width:100%;height:100%;overflow:hidden;
+  background:var(--bg);color:var(--text);
+  font-family:'DM Mono',ui-monospace,monospace;
+}
+@import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&display=swap');
+canvas{display:block}
+.view{position:absolute;inset:0;display:none;flex-direction:column}
+.view.active{display:flex}
+.topbar{
+  position:absolute;top:0;left:0;right:0;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:16px 20px;z-index:20;
+  background:linear-gradient(to bottom,rgba(4,6,15,.92) 0%,transparent 100%);
+  pointer-events:none;
+}
+.topbar>*{pointer-events:auto}
+.logo{font-family:'DM Serif Display',Georgia,serif;font-size:20px;color:var(--text);cursor:pointer}
+.logo em{color:var(--accent);font-style:italic}
+.nav{display:flex;gap:6px}
+.nav-btn{
+  background:rgba(255,255,255,.05);border:.5px solid var(--border);
+  border-radius:20px;padding:6px 14px;font-size:11px;color:var(--muted);
+  cursor:pointer;transition:all .2s;font-family:inherit;
+}
+.nav-btn:hover,.nav-btn.active{background:rgba(160,140,255,.12);border-color:rgba(160,140,255,.35);color:var(--accent)}
+#b-wrap{flex:1;position:relative}
+#b-canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+#mode-bar{position:absolute;top:64px;right:16px;display:flex;flex-direction:column;gap:6px;z-index:15}
+.mbar-btn{
+  background:rgba(255,255,255,.05);border:.5px solid rgba(255,255,255,.1);
+  border-radius:8px;padding:8px 12px;font-size:10px;color:var(--muted);
+  cursor:pointer;transition:all .15s;font-family:inherit;
+  display:flex;align-items:center;gap:6px;white-space:nowrap;letter-spacing:.04em;
+}
+.mbar-btn:hover{background:rgba(255,255,255,.09);color:var(--text)}
+.mbar-btn.active{background:rgba(160,140,255,.12);border-color:rgba(160,140,255,.4);color:var(--accent)}
+.mbar-btn svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+#star-count{position:absolute;top:64px;left:16px;z-index:15;font-size:10px;color:var(--muted);letter-spacing:.05em;pointer-events:none}
+#hint{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;transition:opacity .4s}
+#hint-big{font-family:'DM Serif Display',Georgia,serif;font-style:italic;font-size:28px;color:rgba(255,255,255,.07);display:block;margin-bottom:8px}
+#hint-sub{font-size:11px;color:rgba(255,255,255,.18);letter-spacing:.06em;line-height:2}
+#b-form{
+  position:absolute;bottom:0;left:0;right:0;padding:14px 18px 20px;
+  background:linear-gradient(to top,rgba(4,6,15,.97) 65%,transparent 100%);z-index:20;
+}
+.f-row{display:flex;gap:8px;margin-bottom:8px}
+.f-input{
+  flex:1;background:rgba(255,255,255,.04);border:.5px solid rgba(255,255,255,.1);
+  border-radius:8px;padding:9px 13px;color:var(--text);font-family:inherit;
+  font-size:12px;outline:none;transition:border-color .2s;
+}
+.f-input::placeholder{color:rgba(255,255,255,.2)}
+.f-input:focus{border-color:rgba(160,140,255,.4)}
+#msg{resize:none;height:40px;font-family:'DM Serif Display',Georgia,serif;font-style:italic;font-size:13px;line-height:1.4}
+.f-actions{display:flex;gap:8px;align-items:center}
+.f-btn{
+  background:rgba(255,255,255,.04);border:.5px solid rgba(255,255,255,.1);
+  border-radius:7px;padding:8px 12px;font-size:11px;color:var(--muted);
+  cursor:pointer;transition:all .15s;font-family:inherit;
+}
+.f-btn:hover{background:rgba(255,255,255,.09);color:var(--text)}
+#send-btn{
+  margin-left:auto;background:rgba(160,140,255,.15);border:.5px solid rgba(160,140,255,.4);
+  border-radius:8px;padding:9px 20px;color:var(--accent);font-size:12px;
+  cursor:pointer;transition:all .2s;font-family:inherit;white-space:nowrap;
+}
+#send-btn:hover{background:rgba(160,140,255,.25)}
+#send-btn:disabled{opacity:.4;cursor:not-allowed}
+#s-wrap{flex:1;position:relative}
+#s-canvas{position:absolute;inset:0;width:100%;height:100%}
+#s-tip{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);font-size:10px;color:var(--muted);letter-spacing:.06em;pointer-events:none;white-space:nowrap}
+#r-wrap{flex:1;position:relative}
+#r-canvas{position:absolute;inset:0;width:100%;height:100%}
+#r-card{
+  position:absolute;bottom:0;left:0;right:0;padding:20px 24px 28px;
+  background:linear-gradient(to top,rgba(4,6,15,.98) 55%,transparent 100%);
+  z-index:20;opacity:0;transform:translateY(18px);
+  transition:all .8s ease;pointer-events:none;
+}
+#r-card.show{opacity:1;transform:none;pointer-events:auto}
+.r-label{font-size:10px;color:var(--muted);letter-spacing:.1em;margin-bottom:6px}
+#r-name{font-family:'DM Serif Display',Georgia,serif;font-size:30px;margin-bottom:8px}
+#r-msg{font-family:'DM Serif Display',Georgia,serif;font-style:italic;font-size:15px;color:rgba(221,214,240,.68);line-height:1.7;margin-bottom:18px}
+.r-btns{display:flex;gap:10px;flex-wrap:wrap}
+.r-btn{
+  background:rgba(255,255,255,.05);border:.5px solid var(--border);
+  border-radius:7px;padding:9px 16px;font-size:11px;
+  color:var(--muted);cursor:pointer;transition:all .2s;font-family:inherit;
+}
+.r-btn:hover{background:rgba(255,255,255,.09);color:var(--text)}
+.r-btn.hi{background:rgba(160,140,255,.12);border-color:rgba(160,140,255,.3);color:var(--accent)}
+.r-btn.hi:hover{background:rgba(160,140,255,.22)}
+#share-link{
+  display:none;margin-top:12px;
+  background:rgba(255,255,255,.03);border:.5px solid rgba(255,255,255,.08);
+  border-radius:7px;padding:9px 13px;font-size:10px;
+  color:var(--muted);letter-spacing:.04em;word-break:break-all;line-height:1.6;
+}
+#toast{
+  position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+  background:rgba(4,6,15,.92);border:.5px solid rgba(160,140,255,.4);
+  border-radius:10px;padding:13px 22px;font-size:11px;color:var(--accent);
+  opacity:0;transition:opacity .25s;pointer-events:none;z-index:200;
+  text-align:center;line-height:1.6;letter-spacing:.03em;
+}
+#loading-sky{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  font-size:11px;color:var(--muted);letter-spacing:.06em;
+  pointer-events:none;transition:opacity .4s;
+}
+</style>
+</head>
+<body>
+
+<div id="toast"></div>
+
+<!-- ═══════════════ BUILDER ═══════════════ -->
+<div id="view-builder" class="view active">
+  <div class="topbar">
+    <div class="logo" onclick="go('builder')">stell<em>r</em></div>
+    <div class="nav">
+      <button class="nav-btn active" onclick="go('builder')">create</button>
+      <button class="nav-btn" onclick="go('sky')">public sky</button>
+    </div>
+  </div>
+  <div id="b-wrap">
+    <canvas id="b-canvas"></canvas>
+    <div id="star-count">0 / 12</div>
+    <div id="mode-bar">
+      <button class="mbar-btn active" id="mb-place" onclick="setMode('place')">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg>
+        place
+      </button>
+      <button class="mbar-btn" id="mb-connect" onclick="setMode('connect')">
+        <svg viewBox="0 0 24 24"><line x1="5" y1="19" x2="19" y2="5"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/></svg>
+        connect
+      </button>
+      <button class="mbar-btn" id="mb-undo" onclick="undo()">
+        <svg viewBox="0 0 24 24"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+        undo
+      </button>
+      <button class="mbar-btn" id="mb-clear" onclick="clearSky()">
+        <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+        clear
+      </button>
+    </div>
+    <div id="hint">
+      <span id="hint-big">your sky is empty</span>
+      <span id="hint-sub">tap to place stars<br>connect them · name it · send it</span>
+    </div>
+  </div>
+  <div id="b-form">
+    <div class="f-row">
+      <input class="f-input" id="f-for" type="text" placeholder="for who?" maxlength="30"/>
+      <input class="f-input" id="f-name" type="text" placeholder="name your constellation…" maxlength="35"/>
+    </div>
+    <div class="f-row">
+      <textarea class="f-input" id="msg" placeholder="a wish or message for them…" maxlength="140"></textarea>
+    </div>
+    <div class="f-actions">
+      <button class="f-btn" onclick="undo()">↩ undo</button>
+      <button class="f-btn" onclick="clearSky()">clear</button>
+      <button id="send-btn" onclick="send()">send it →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ PUBLIC SKY ═══════════════ -->
+<div id="view-sky" class="view">
+  <div class="topbar">
+    <div class="logo" onclick="go('builder')">stell<em>r</em></div>
+    <div class="nav">
+      <button class="nav-btn" onclick="go('builder')">create</button>
+      <button class="nav-btn active" onclick="go('sky')">public sky</button>
+    </div>
+  </div>
+  <div id="s-wrap">
+    <canvas id="s-canvas"></canvas>
+    <div id="loading-sky">loading the sky…</div>
+    <div id="s-tip">hover a constellation · click to open</div>
+  </div>
+</div>
+
+<!-- ═══════════════ RECEIVER ═══════════════ -->
+<div id="view-receiver" class="view">
+  <div class="topbar">
+    <div class="logo">stell<em>r</em></div>
+    <div></div>
+  </div>
+  <div id="r-wrap">
+    <canvas id="r-canvas"></canvas>
+  </div>
+  <div id="r-card">
+    <div class="r-label">a constellation made for you</div>
+    <div id="r-name"></div>
+    <div id="r-msg"></div>
+    <div class="r-btns">
+      <button class="r-btn hi" onclick="go('builder')">make one for them →</button>
+      <button class="r-btn" onclick="go('sky')">see the public sky</button>
+      <button class="r-btn" onclick="copyLink()">copy link</button>
+    </div>
+    <div id="share-link"></div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════
+// ▶ SUPABASE CONFIG — fill these two values in
+// ════════════════════════════════════════════════════
+const SUPABASE_URL = 'https://jkhszvglpxdgelhaxbuf.supabase.co';
+const SUPABASE_ANON   = 'sb_publishable_lTMJstaFGXk_a2ayPr28RQ_zn3gxgTp';
+const TABLE           = 'constellations';
+
+// Supabase REST helpers (no SDK needed)
+const SB = {
+  headers: {
+    'Content-Type': 'application/json',
+    'apikey': SUPABASE_ANON,
+    'Authorization': 'Bearer ' + SUPABASE_ANON
+  },
+
+  async insert(row) {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${TABLE}`, {
+      method: 'POST',
+      headers: { ...SB.headers, 'Prefer': 'return=representation' },
+      body: JSON.stringify(row)
+    });
+    if (!res.ok) throw new Error(await res.text());
+    const data = await res.json();
+    return data[0];
+  },
+
+  async getAll() {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/${TABLE}?select=*&order=created_at.desc&limit=120`,
+      { headers: SB.headers }
+    );
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  },
+
+  async getById(id) {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/${TABLE}?id=eq.${id}&select=*&limit=1`,
+      { headers: SB.headers }
+    );
+    if (!res.ok) throw new Error(await res.text());
+    const data = await res.json();
+    return data[0] || null;
+  }
+};
+
+// DB row uses snake_case; app uses camelCase — convert both ways
+function rowToEntry(row) {
+  return {
+    id:       row.id,
+    name:     row.name,
+    forName:  row.for_name,
+    msg:      row.msg,
+    stars:    row.stars,
+    lines:    row.lines,
+    createdAt:row.created_at
+  };
+}
+
+function entryToRow(entry) {
+  return {
+    id:       entry.id,
+    name:     entry.name,
+    for_name: entry.forName,
+    msg:      entry.msg,
+    stars:    entry.stars,
+    lines:    entry.lines
+  };
+}
+
+// ════════════════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════════════════
+let VIEW = 'builder';
+let RAF  = null;
+let T    = 0;
+
+let B_STARS = [];
+let B_LINES = [];
+let B_MODE  = 'place';
+let B_FROM  = null;
+let B_PTR   = null;
+let B_DRAG  = null;
+let B_BG    = [];
+
+let SKY_DATA = [];
+let S_HOVER  = null;
+let S_BG     = [];
+let S_REVEAL = 0;
+
+let RCV      = null;
+let R_BG     = [];
+let R_REVEAL = 0;
+let R_ZOOM   = 0;
+
+// ════════════════════════════════════════════════════
+// UTILS
+// ════════════════════════════════════════════════════
+function toast(msg, ms=2200) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.style.opacity = '1';
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.style.opacity = '0', ms);
+}
+
+function ease(t) { return t < .5 ? 2*t*t : 1 - Math.pow(-2*t+2,2)/2; }
+
+function nanoid(n=8) {
+  return Array.from(crypto.getRandomValues(new Uint8Array(n)))
+    .map(b => '0123456789abcdefghijklmnopqrstuvwxyz'[b % 36]).join('');
+}
+
+// ════════════════════════════════════════════════════
+// VIEW ROUTING
+// ════════════════════════════════════════════════════
+function go(v) {
+  VIEW = v;
+  document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+  document.getElementById('view-' + v).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b => {
+    b.classList.toggle('active',
+      (v==='builder' && b.textContent.trim()==='create') ||
+      (v==='sky'     && b.textContent.trim()==='public sky'));
+  });
+  if (RAF) cancelAnimationFrame(RAF);
+  T = 0;
+  if (v === 'builder')  loopBuilder();
+  else if (v === 'sky') { fetchSkyData(); loopSky(); }
+  else                   loopReceiver();
+}
+
+// ════════════════════════════════════════════════════
+// BACKGROUND STARS
+// ════════════════════════════════════════════════════
+function makeBg(w, h, n) {
+  return Array.from({length:n}, () => ({
+    x: Math.random()*w, y: Math.random()*h,
+    r: Math.random()*.9+.15,
+    ph: Math.random()*Math.PI*2,
+    sp: Math.random()*.4+.25
+  }));
+}
+
+function drawBg(ctx, bg, t) {
+  bg.forEach(s => {
+    const a = (Math.sin(t*s.sp+s.ph)*.22+.28)*.75;
+    ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,Math.PI*2);
+    ctx.fillStyle = `rgba(255,252,245,${a})`; ctx.fill();
+  });
+}
+
+// ════════════════════════════════════════════════════
+// STAR DRAWING
+// ════════════════════════════════════════════════════
+function drawStar(ctx, x, y, r, spikes, phase, alpha, highlight) {
+  const gr = ctx.createRadialGradient(x,y,0,x,y,r*5.5);
+  const gc = highlight ? 'rgba(126,200,227,' : 'rgba(170,148,255,';
+  gr.addColorStop(0,   gc+(0.20*alpha)+')');
+  gr.addColorStop(.45, gc+(0.05*alpha)+')');
+  gr.addColorStop(1,   'rgba(0,0,0,0)');
+  ctx.beginPath(); ctx.arc(x,y,r*5.5,0,Math.PI*2);
+  ctx.fillStyle = gr; ctx.fill();
+
+  if (highlight) {
+    ctx.beginPath(); ctx.arc(x,y,r+9,0,Math.PI*2);
+    ctx.strokeStyle = `rgba(126,200,227,${.35*alpha})`;
+    ctx.lineWidth = .8; ctx.stroke();
+  }
+
+  ctx.beginPath();
+  for (let i=0; i<spikes*2; i++) {
+    const ang = (i*Math.PI/spikes) + phase - Math.PI/2;
+    const rad = i%2===0 ? r : r*.38;
+    i===0
+      ? ctx.moveTo(x+Math.cos(ang)*rad, y+Math.sin(ang)*rad)
+      : ctx.lineTo(x+Math.cos(ang)*rad, y+Math.sin(ang)*rad);
+  }
+  ctx.closePath();
+  ctx.fillStyle = highlight
+    ? `rgba(180,230,255,${alpha})`
+    : `rgba(255,252,245,${alpha})`;
+  ctx.fill();
+
+  ctx.beginPath(); ctx.arc(x,y,r*.18,0,Math.PI*2);
+  ctx.fillStyle = `rgba(255,255,255,${.95*alpha})`; ctx.fill();
+}
+
+function drawLines(ctx, stars, lines, alpha=1, width=1) {
+  lines.forEach(([a,b]) => {
+    const sa=stars[a], sb=stars[b];
+    if (!sa||!sb) return;
+    const g = ctx.createLinearGradient(sa.x,sa.y,sb.x,sb.y);
+    g.addColorStop(0,   `rgba(160,140,255,${.55*alpha})`);
+    g.addColorStop(.5,  `rgba(200,185,255,${.65*alpha})`);
+    g.addColorStop(1,   `rgba(126,200,227,${.55*alpha})`);
+    ctx.beginPath();
+    ctx.strokeStyle=g; ctx.lineWidth=width; ctx.setLineDash([]);
+    ctx.moveTo(sa.x,sa.y); ctx.lineTo(sb.x,sb.y); ctx.stroke();
+  });
+}
+
+// ════════════════════════════════════════════════════
+// BUILDER
+// ════════════════════════════════════════════════════
+const BC  = document.getElementById('b-canvas');
+const BCT = BC.getContext('2d');
+const BW  = document.getElementById('b-wrap');
+
+function resizeBuilder() {
+  BC.width  = BW.offsetWidth;
+  BC.height = BW.offsetHeight;
+  B_BG = makeBg(BC.width, BC.height, 180);
+}
+
+function setMode(m) {
+  B_MODE=m; B_FROM=null; B_DRAG=null;
+  document.querySelectorAll('.mbar-btn[id^=mb-]').forEach(b =>
+    b.classList.toggle('active', b.id==='mb-'+m));
+  BC.style.cursor = m==='place' ? 'crosshair' : 'pointer';
+}
+
+function undo() {
+  if (B_MODE==='connect' && B_FROM!==null) { B_FROM=null; return; }
+  if (B_LINES.length) { B_LINES.pop(); return; }
+  if (B_STARS.length) { B_STARS.pop(); updateCount(); }
+}
+
+function clearSky() {
+  B_STARS=[]; B_LINES=[]; B_FROM=null; B_DRAG=null; updateCount();
+}
+
+function updateCount() {
+  document.getElementById('star-count').textContent = B_STARS.length+' / 12';
+  document.getElementById('hint').style.opacity = B_STARS.length ? '0' : '1';
+}
+
+function bPos(e) {
+  const r = BC.getBoundingClientRect();
+  const cx = e.touches ? e.touches[0].clientX : e.clientX;
+  const cy = e.touches ? e.touches[0].clientY : e.clientY;
+  return { x:(cx-r.left)*(BC.width/r.width), y:(cy-r.top)*(BC.height/r.height) };
+}
+
+function nearStar(x, y, stars, rad=22) {
+  return stars.findIndex(s => Math.hypot(s.x-x,s.y-y) < rad);
+}
+
+BC.addEventListener('mousedown', e => {
+  const p   = bPos(e);
+  const idx = nearStar(p.x,p.y,B_STARS);
+  if (B_MODE==='place') {
+    if (idx>=0) {
+      B_DRAG = {idx, ox:p.x-B_STARS[idx].x, oy:p.y-B_STARS[idx].y};
+    } else {
+      if (B_STARS.length>=12) { toast('max 12 stars'); return; }
+      B_STARS.push({x:p.x,y:p.y,r:3+Math.random()*2.8,spikes:Math.floor(Math.random()*2)+4,phase:Math.random()*Math.PI*2});
+      updateCount();
+    }
+  } else if (B_MODE==='connect') {
+    if (idx<0) { B_FROM=null; return; }
+    if (B_FROM===null) { B_FROM=idx; return; }
+    if (B_FROM!==idx) {
+      const dup = B_LINES.some(([a,b])=>(a===B_FROM&&b===idx)||(a===idx&&b===B_FROM));
+      if (!dup) B_LINES.push([B_FROM,idx]);
+    }
+    B_FROM=null;
+  }
+});
+
+BC.addEventListener('mousemove', e => {
+  const p = bPos(e);
+  B_PTR = p;
+  if (B_DRAG) {
+    B_STARS[B_DRAG.idx].x = p.x-B_DRAG.ox;
+    B_STARS[B_DRAG.idx].y = p.y-B_DRAG.oy;
+  }
+  if (B_MODE==='connect') {
+    BC.style.cursor = nearStar(p.x,p.y,B_STARS)>=0 ? 'pointer' : 'crosshair';
+  }
+});
+
+BC.addEventListener('mouseup',    () => B_DRAG=null);
+BC.addEventListener('mouseleave', () => { B_PTR=null; B_DRAG=null; });
+BC.addEventListener('touchstart', e => { e.preventDefault(); BC.dispatchEvent(new MouseEvent('mousedown',{clientX:e.touches[0].clientX,clientY:e.touches[0].clientY})); },{passive:false});
+BC.addEventListener('touchmove',  e => { e.preventDefault(); BC.dispatchEvent(new MouseEvent('mousemove',{clientX:e.touches[0].clientX,clientY:e.touches[0].clientY})); },{passive:false});
+BC.addEventListener('touchend',   e => { e.preventDefault(); BC.dispatchEvent(new MouseEvent('mouseup')); },{passive:false});
+
+function loopBuilder() {
+  resizeBuilder();
+  function frame() {
+    T += .012;
+    BCT.clearRect(0,0,BC.width,BC.height);
+    drawBg(BCT,B_BG,T);
+    drawLines(BCT,B_STARS,B_LINES,1,.9);
+
+    if (B_MODE==='connect' && B_FROM!==null && B_PTR) {
+      const s = B_STARS[B_FROM];
+      const g = BCT.createLinearGradient(s.x,s.y,B_PTR.x,B_PTR.y);
+      g.addColorStop(0,'rgba(160,140,255,.6)');
+      g.addColorStop(1,'rgba(160,140,255,.06)');
+      BCT.beginPath(); BCT.strokeStyle=g; BCT.lineWidth=.8;
+      BCT.setLineDash([5,9]);
+      BCT.moveTo(s.x,s.y); BCT.lineTo(B_PTR.x,B_PTR.y);
+      BCT.stroke(); BCT.setLineDash([]);
+    }
+
+    B_STARS.forEach((s,i) => {
+      const pulse = Math.sin(T*1.5+s.phase)*.1+.9;
+      const hi    = B_MODE==='connect' && B_FROM===i;
+      drawStar(BCT,s.x,s.y,s.r*pulse*1.35,s.spikes,s.phase+T*.07,1,hi);
+    });
+
+    RAF = requestAnimationFrame(frame);
+  }
+  frame();
+}
+
+async function send() {
+  const forName = document.getElementById('f-for').value.trim();
+  const name    = document.getElementById('f-name').value.trim();
+  const msg     = document.getElementById('msg').value.trim();
+
+  if (B_STARS.length<2) { toast('place at least 2 stars first'); return; }
+  if (!name)             { toast('name your constellation'); return; }
+  if (!forName)          { toast('who is this for?'); return; }
+
+  const btn = document.getElementById('send-btn');
+  btn.disabled = true; btn.textContent = 'sending…';
+
+  const W=BC.width, H=BC.height;
+  const entry = {
+    id:      nanoid(),
+    name,
+    forName,
+    msg:     msg||'✦',
+    stars:   B_STARS.map(s=>({x:s.x/W,y:s.y/H,r:s.r,spikes:s.spikes,phase:s.phase})),
+    lines:   B_LINES.map(l=>[...l])
+  };
+
+  try {
+    await SB.insert(entryToRow(entry));
+    SKY_DATA.unshift(entry);         // optimistic update for public sky
+    openReceiver(entry);
+    // reset builder
+    clearSky();
+    document.getElementById('f-for').value  = '';
+    document.getElementById('f-name').value = '';
+    document.getElementById('msg').value    = '';
+  } catch(err) {
+    console.error(err);
+    toast('could not save — check your Supabase config');
+  } finally {
+    btn.disabled = false; btn.textContent = 'send it →';
+  }
+}
+
+// ════════════════════════════════════════════════════
+// PUBLIC SKY
+// ════════════════════════════════════════════════════
+const SC  = document.getElementById('s-canvas');
+const SCT = SC.getContext('2d');
+const SW  = document.getElementById('s-wrap');
+
+function resizeSky() {
+  SC.width  = SW.offsetWidth;
+  SC.height = SW.offsetHeight;
+  S_BG = makeBg(SC.width,SC.height,220);
+  S_REVEAL = 0;
+}
+
+async function fetchSkyData() {
+  const loader = document.getElementById('loading-sky');
+  loader.style.opacity = '1';
+  try {
+    const rows = await SB.getAll();
+    SKY_DATA   = rows.map(rowToEntry);
+  } catch(err) {
+    console.error(err);
+    toast('could not load the sky — check your config');
+  } finally {
+    loader.style.opacity = '0';
+  }
+}
+
+function resolveStars(entry,W,H) {
+  return entry.stars.map(s=>({...s,x:s.x*W,y:s.y*H}));
+}
+
+SC.addEventListener('mousemove', e => {
+  const r  = SC.getBoundingClientRect();
+  const mx = (e.clientX-r.left)*(SC.width/r.width);
+  const my = (e.clientY-r.top)*(SC.height/r.height);
+  const W  = SC.width, H=SC.height;
+  S_HOVER  = null;
+  for (const c of SKY_DATA) {
+    const rs = resolveStars(c,W,H);
+    if (rs.some(s=>Math.hypot(s.x-mx,s.y-my)<26)) { S_HOVER=c; break; }
+  }
+  SC.style.cursor = S_HOVER ? 'pointer' : 'default';
+  document.getElementById('s-tip').textContent = S_HOVER
+    ? `✦ ${S_HOVER.name} — for ${S_HOVER.forName}`
+    : 'hover a constellation · click to open';
+});
+
+SC.addEventListener('click', () => { if (S_HOVER) openReceiver(S_HOVER); });
+
+function loopSky() {
+  resizeSky();
+  function frame() {
+    T += .010; S_REVEAL = Math.min(1, S_REVEAL+.007);
+    const W=SC.width, H=SC.height;
+    SCT.clearRect(0,0,W,H);
+    drawBg(SCT,S_BG,T);
+
+    SKY_DATA.forEach((c,ci) => {
+      const d     = ci*.11;
+      const alpha = Math.max(0,Math.min(1,(S_REVEAL-d)*3.5));
+      if (alpha<=0) return;
+      const rs   = resolveStars(c,W,H);
+      const hov  = S_HOVER===c;
+      drawLines(SCT,rs,c.lines,(hov?.75:.22)*alpha,hov?1.3:.65);
+      rs.forEach(s => {
+        const pulse = Math.sin(T*1.4+s.phase)*.1+.9;
+        drawStar(SCT,s.x,s.y,s.r*(hov?1.7:1)*pulse,s.spikes,s.phase+T*.05,alpha*(hov?1:.7),false);
+      });
+      if (hov && alpha>.4) {
+        const cx = rs.reduce((a,s)=>a+s.x,0)/rs.length;
+        const cy = Math.min(...rs.map(s=>s.y))-24;
+        SCT.textAlign='center';
+        SCT.font="500 11px 'DM Mono',monospace";
+        SCT.fillStyle=`rgba(221,214,240,${alpha*.9})`;
+        SCT.fillText(c.name,cx,cy);
+        SCT.font="300 10px 'DM Mono',monospace";
+        SCT.fillStyle=`rgba(160,140,255,${alpha*.65})`;
+        SCT.fillText('for '+c.forName,cx,cy+14);
+        SCT.textAlign='left';
+      }
+    });
+
+    if (SKY_DATA.length===0 && S_REVEAL>.3) {
+      SCT.textAlign='center';
+      SCT.font="italic 400 22px 'DM Serif Display',Georgia,serif";
+      SCT.fillStyle='rgba(255,255,255,.07)';
+      SCT.fillText('the sky is empty — be the first',SC.width/2,SC.height/2-10);
+      SCT.font="400 11px 'DM Mono',monospace";
+      SCT.fillStyle='rgba(255,255,255,.15)';
+      SCT.fillText('create a constellation and send it',SC.width/2,SC.height/2+16);
+      SCT.textAlign='left';
+    }
+
+    RAF = requestAnimationFrame(frame);
+  }
+  frame();
+}
+
+// ════════════════════════════════════════════════════
+// RECEIVER
+// ════════════════════════════════════════════════════
+const RC  = document.getElementById('r-canvas');
+const RCT = RC.getContext('2d');
+const RW  = document.getElementById('r-wrap');
+
+function resizeReceiver() {
+  RC.width  = RW.offsetWidth;
+  RC.height = RW.offsetHeight;
+  R_BG = makeBg(RC.width,RC.height,200);
+  R_REVEAL=0; R_ZOOM=0;
+}
+
+function openReceiver(entry) {
+  RCV = entry;
+  document.getElementById('r-name').textContent = entry.name;
+  document.getElementById('r-msg').textContent  = entry.msg;
+  const linkEl = document.getElementById('share-link');
+  const url    = `${location.origin}${location.pathname}?id=${entry.id}`;
+  linkEl.textContent  = url;
+  linkEl.style.display= 'block';
+  document.getElementById('r-card').classList.remove('show');
+  go('receiver');
+  setTimeout(() => document.getElementById('r-card').classList.add('show'), 1100);
+}
+
+function copyLink() {
+  if (!RCV) return;
+  const url = `${location.origin}${location.pathname}?id=${RCV.id}`;
+  navigator.clipboard.writeText(url)
+    .then(()  => toast('link copied ✦'))
+    .catch(()  => toast(url));
+}
+
+function loopReceiver() {
+  resizeReceiver();
+  function frame() {
+    T+=.010; R_REVEAL=Math.min(1,R_REVEAL+.006); R_ZOOM=Math.min(1,R_ZOOM+.004);
+    const W=RC.width, H=RC.height;
+    RCT.clearRect(0,0,W,H);
+
+    const z = ease(R_ZOOM);
+    RCT.save();
+    if (RCV && z<.999) {
+      const cx = RCV.stars.reduce((a,s)=>a+s.x*W,0)/RCV.stars.length;
+      const cy = RCV.stars.reduce((a,s)=>a+s.y*H,0)/RCV.stars.length;
+      const sc = 1+z*.55;
+      RCT.translate(cx,cy); RCT.scale(sc,sc); RCT.translate(-cx,-cy);
+    }
+    drawBg(RCT,R_BG,T);
+    RCT.restore();
+
+    if (!RCV) { RAF=requestAnimationFrame(frame); return; }
+
+    const rs = RCV.stars.map(s=>({...s,x:s.x*W,y:s.y*H,r:(s.r||3.5)*1.35}));
+
+    RCV.lines.forEach(([a,b],li) => {
+      const lr = Math.max(0,Math.min(1,(R_REVEAL-li*.09)*4.5));
+      const sa=rs[a], sb=rs[b];
+      if (!sa||!sb||lr<=0) return;
+      const lx=sa.x+(sb.x-sa.x)*lr, ly=sa.y+(sb.y-sa.y)*lr;
+      const g = RCT.createLinearGradient(sa.x,sa.y,sb.x,sb.y);
+      g.addColorStop(0,'rgba(160,140,255,.75)');
+      g.addColorStop(1,'rgba(126,200,227,.75)');
+      RCT.beginPath(); RCT.strokeStyle=g; RCT.lineWidth=1.3; RCT.setLineDash([]);
+      RCT.moveTo(sa.x,sa.y); RCT.lineTo(lx,ly); RCT.stroke();
+    });
+
+    rs.forEach((s,i) => {
+      const sr = Math.max(0,Math.min(1,(R_REVEAL-i*.065)*5.5));
+      if (sr<=0) return;
+      const pulse = Math.sin(T*1.4+s.phase)*.11+.89;
+      drawStar(RCT,s.x,s.y,s.r*pulse*sr,s.spikes,s.phase+T*.06,sr,false);
+    });
+
+    if (R_REVEAL>.55) {
+      const cx = rs.reduce((a,s)=>a+s.x,0)/rs.length;
+      const cy = Math.min(...rs.map(s=>s.y))-38;
+      const na = Math.min(1,(R_REVEAL-.55)*3.5);
+      RCT.textAlign='center';
+      RCT.font="italic 400 20px 'DM Serif Display',Georgia,serif";
+      RCT.fillStyle=`rgba(221,214,240,${na*.85})`;
+      RCT.fillText(RCV.name,cx,cy);
+      if (R_REVEAL>.72) {
+        const fa = Math.min(1,(R_REVEAL-.72)*4);
+        RCT.font="300 10px 'DM Mono',monospace";
+        RCT.fillStyle=`rgba(160,140,255,${fa*.7})`;
+        RCT.fillText('for '+RCV.forName,cx,cy+16);
+      }
+      RCT.textAlign='left';
+    }
+
+    RAF = requestAnimationFrame(frame);
+  }
+  frame();
+}
+
+// ════════════════════════════════════════════════════
+// RESIZE
+// ════════════════════════════════════════════════════
+window.addEventListener('resize', () => {
+  if (VIEW==='builder')       resizeBuilder();
+  else if (VIEW==='sky')      resizeSky();
+  else                        resizeReceiver();
+});
+
+// ════════════════════════════════════════════════════
+// BOOT — check ?id= for shareable links
+// ════════════════════════════════════════════════════
+(async function boot() {
+  const id = new URLSearchParams(location.search).get('id');
+  if (id) {
+    // Someone opened a share link — load that constellation directly
+    try {
+      const row = await SB.getById(id);
+      if (row) {
+        openReceiver(rowToEntry(row));
+        return;
+      }
+    } catch(e) { console.error(e); }
+    toast('constellation not found');
+  }
+  go('builder');
+})();
+</script>
+</body>
+</html>
